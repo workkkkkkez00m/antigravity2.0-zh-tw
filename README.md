@@ -4,10 +4,10 @@
 
 | 安裝方式 | 版本與平台 | 使用者需要做的事 |
 |----------|------------|------------------|
-| **傳統版** | v1.0.17，Windows／macOS | 下載 zip 或 Git Clone，**⚠️ 首次安裝及每次更新本套件後，先手動執行 `npm install`**，再執行安裝或還原腳本。 |
-| **圖形化版** | v2.0.10，Windows／macOS | 下載對應安裝器，執行圖形化安裝或還原；**⚠️ 不需使用者手動執行 npm 指令**。 |
+| **傳統版** | v1.0.18，Windows／macOS | 下載 zip 或 Git Clone，**⚠️ 首次安裝及每次更新本套件後，先手動執行 `npm install`**，再執行安裝或還原腳本。 |
+| **圖形化版** | v2.0.11，Windows／macOS | 下載對應安裝器，執行圖形化安裝或還原；**⚠️ 不需使用者手動執行 npm 指令**。 |
 
-將 Antigravity 2.0 的介面翻譯為繁體中文（台灣）。翻譯字典以 Antigravity 2.0 v2.35.2 介面為基準。請依照下方對應的操作區塊安裝與還原。
+將 Antigravity 2.0 的介面翻譯為繁體中文（台灣）。翻譯字典以 Antigravity 2.0 v2.37.0 介面為基準。請依照下方對應的操作區塊安裝與還原。
 
 Antigravity 2.0 Traditional Chinese Localization Toolkit is a source-available project that translates the Antigravity 2.0 interface into Traditional Chinese. It works by unpacking and repacking the local Electron ASAR file, without modifying official core binaries or redistributing any official Antigravity files. The toolkit supports Windows and macOS, automatically creates backups, runs entirely on the user’s local machine, and avoids translating code editors, terminals, input fields, debug consoles, and other areas where localization could interfere with development workflows.
 
@@ -15,7 +15,7 @@ Antigravity 2.0 Traditional Chinese Localization Toolkit is a source-available p
 
 **Antigravity 2.0 繁體中文套件**是一套公開且免費的介面本地化工具，透過 ASAR 展開與重新打包機制，將 Antigravity 2.0 的英文介面翻譯為繁體中文。
 
-本次翻譯字典以 Antigravity 2.0 v2.35.2 介面為基準，建議安裝本套件最新版。
+本次翻譯字典以 Antigravity 2.0 v2.37.0 介面為基準，建議安裝本套件最新版。
 
 - 不修改官方核心二進位檔案
 - 不散布官方 `app.asar` 或任何官方檔案
@@ -33,11 +33,12 @@ Antigravity 2.0 Traditional Chinese Localization Toolkit is a source-available p
 
 ## 版本更新重點
 
-- 補齊 SSH 遠端連線介面翻譯，涵蓋主機搜尋、連線設定、連線狀態與錯誤提示。
-- 完善內建瀏覽器翻譯，涵蓋網址列、元素註解、網站資訊、Cookie 管理與安全憑證資訊。
-- 補齊對話側邊欄與自訂區塊文字，包括側邊問題、目標、文件、連結、已修改檔案、上傳項目與已使用的 Skills。
-- 擴充模型選單與提示翻譯，涵蓋模型群組、能力說明、思考強度、配額使用及模型下架與方案存取權通知。
-- 補齊本機對話管理與 Swarm 協調器相關功能說明。
+- 將翻譯字典由 6 個檔案整併為 3 個檔案，統一詞彙分類並減少重複內容。
+- 擴充 MCP 伺服器、知識庫、Agent 與外掛相關介面詞彙，目前共 1,375 筆翻譯詞彙。
+- 補強 SSH 遠端連線、重新連線與中斷狀態的動態文字翻譯。
+- 新增 Windows／macOS 更新防護；偵測到官方更新進行中或待安裝時，將中止安裝或還原，避免修改 `app.asar`。
+
+> **備註：**此為新測試功能；若遇到安裝或啟動問題，建議先使用舊版。
 
 ## 使用畫面
 
@@ -76,13 +77,13 @@ npm -v
 
 兩個指令都有出現版本號，即可繼續。
 
-## 方法一：傳統版（v1.0.17，Windows／macOS）
+## 方法一：傳統版（v1.0.18，Windows／macOS）
 
 ### 下載
 
 #### 方式一：GitHub Releases（推薦）
 
-前往本專案的 [GitHub Releases](../../releases) 頁面，在 Assets 區下載 `antigravity2-zh-hant-v1.0.17.zip`，再解壓縮到任意目錄。
+前往本專案的 [GitHub Releases](../../releases) 頁面，在 Assets 區下載 `antigravity2-zh-hant-v1.0.18.zip`，再解壓縮到任意目錄。
 
 > ⚠️ 請下載完整的 `.zip` 檔案，不要只下載單一的 `.bat` 或 `.command` 檔案。安裝腳本需要搭配 `localization_engine.js`、`dicts/` 字典目錄與 `package.json` 等檔案才能正常運作。Releases zip 不包含 `node_modules/`，解壓縮後仍需執行 `npm install`。
 
@@ -105,14 +106,14 @@ npm install
 下載 zip 的 Windows 範例：
 
 ```cmd
-cd "C:\Users\你的使用者名稱\Downloads\antigravity2-zh-hant-v1.0.17"
+cd "C:\Users\你的使用者名稱\Downloads\antigravity2-zh-hant-v1.0.18"
 npm install
 ```
 
 下載 zip 的 macOS 範例：
 
 ```bash
-cd ~/Downloads/antigravity2-zh-hant-v1.0.17
+cd ~/Downloads/antigravity2-zh-hant-v1.0.18
 npm install
 ```
 
@@ -172,7 +173,7 @@ node localization_engine.js --restore
 
 > 還原時，引擎會使用首次安裝時建立的 `app.asar.bak` 回復官方原版。還原完成後，備份檔會被移除。
 
-## 方法二：圖形化版（v2.0.10，Windows／macOS）
+## 方法二：圖形化版（v2.0.11，Windows／macOS）
 
 ### 下載
 
@@ -180,8 +181,8 @@ node localization_engine.js --restore
 
 | 平台 | 安裝檔 | 還原檔 |
 |------|--------|--------|
-| Windows | `Antigravity-ZH-Hant-TW-v2.0.10-Windows-Install.exe` | `Antigravity-ZH-Hant-TW-v2.0.10-Windows-Restore.exe` |
-| macOS | `Antigravity-ZH-Hant-TW-v2.0.10-macOS-Install.pkg` | `Antigravity-ZH-Hant-TW-v2.0.10-macOS-Restore.pkg` |
+| Windows | `Antigravity-ZH-Hant-TW-v2.0.11-Windows-Install.exe` | `Antigravity-ZH-Hant-TW-v2.0.11-Windows-Restore.exe` |
+| macOS | `Antigravity-ZH-Hant-TW-v2.0.11-macOS-Install.pkg` | `Antigravity-ZH-Hant-TW-v2.0.11-macOS-Restore.pkg` |
 
 > ⚠️ **Windows SmartScreen 提醒**：目前 Windows 安裝檔尚未加入 Authenticode 程式碼簽章，因此 Windows 可能顯示 SmartScreen 警告。請只從本專案的 GitHub Releases 下載安裝檔，不要使用來路不明的轉載檔案。
 
@@ -189,11 +190,11 @@ node localization_engine.js --restore
 
 請先安裝 Antigravity 2.0 與 Node.js LTS，確認 Node.js 內建的 npm 可正常使用，並儲存目前工作。圖形化版會處理所需套件；使用者**不需手動執行 `npm install`**。安裝器不內建 Node.js，也不會自動替使用者安裝 Node.js；所需套件仍會從官方來源下載，因此安裝時需要網路連線。
 
-下列為既有工具畫面；v2.0.10 的驗證狀態請見下方「支援狀態」。
+下列為既有工具畫面；v2.0.11 的驗證狀態請見下方「支援狀態」。
 
 #### Windows
 
-執行 `Antigravity-ZH-Hant-TW-v2.0.10-Windows-Install.exe`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **Next**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
+執行 `Antigravity-ZH-Hant-TW-v2.0.11-Windows-Install.exe`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **Next**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
 
 | 安裝工具 | 還原工具 |
 |----------|----------|
@@ -205,7 +206,7 @@ node localization_engine.js --restore
 
 #### macOS
 
-執行 `Antigravity-ZH-Hant-TW-v2.0.10-macOS-Install.pkg`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **開始安裝**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
+執行 `Antigravity-ZH-Hant-TW-v2.0.11-macOS-Install.pkg`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **開始安裝**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
 
 | 安裝工具 | 還原工具 |
 |----------|----------|
@@ -221,8 +222,8 @@ node localization_engine.js --restore
 
 如需恢復官方英文原版，請完全退出 Antigravity，然後執行對應的還原檔：
 
-- **Windows**：`Antigravity-ZH-Hant-TW-v2.0.10-Windows-Restore.exe`
-- **macOS**：`Antigravity-ZH-Hant-TW-v2.0.10-macOS-Restore.pkg`
+- **Windows**：`Antigravity-ZH-Hant-TW-v2.0.11-Windows-Restore.exe`
+- **macOS**：`Antigravity-ZH-Hant-TW-v2.0.11-macOS-Restore.pkg`
 
 還原會使用安裝時建立的備份，將 Antigravity 回復為官方原版。
 
@@ -236,10 +237,10 @@ Antigravity 官方更新時，會重新覆蓋 `app.asar` 檔案，導致先前�
 
 | 方式 | 平台 | 安裝 | 還原 | UI 驗證 |
 |------|------|------|------|---------|
-| v1.0.17 傳統版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
-| v1.0.17 傳統版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
-| v2.0.10 圖形化版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
-| v2.0.10 圖形化版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v1.0.18 傳統版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v1.0.18 傳統版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v2.0.11 圖形化版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v2.0.11 圖形化版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
 
 > 翻譯範圍持續補齊中。若在使用過程中發現未翻譯的文字，歡迎回報。
 
@@ -258,7 +259,7 @@ Antigravity 官方更新時，會重新覆蓋 `app.asar` 檔案，導致先前�
 | 啟動畫面文字 | 載入動畫文字 |
 | 鍵盤快捷鍵頁 | 快捷鍵描述與分類 |
 
-> 目前 6 個字典檔共 1,253 筆翻譯詞彙（依各字典檔 key 數合計）。
+> 目前 3 個字典檔共 1,375 筆翻譯詞彙（依各字典檔 key 數合計）。
 
 ### 不翻譯區域
 

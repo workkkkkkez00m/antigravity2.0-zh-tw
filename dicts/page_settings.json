@@ -115,6 +115,7 @@
     "Agent Decides - Agent will decide when to ask for review based on task complexity and user preference.": "由 Agent 決定 - Agent 將根據任務複雜度及使用者偏好決定何時請求審閱。",
     "Asks for Review - Agent always asks for review.": "請求審閱 - Agent 一律會請求審閱。",
     "Asks for Review": "請求審閱",
+    "From settings": "來自設定",
     "Always Proceeds": "一律繼續",
     "Always Proceed": "一律繼續",
     "Command Auto Execution": "指令自動執行",

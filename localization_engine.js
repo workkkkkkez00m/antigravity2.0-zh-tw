@@ -5,7 +5,7 @@ const crypto = require('crypto');
 
 const PROJECT_ID = 'antigravity2-zh-hant-tw';
 const PROJECT_NAME = 'Antigravity 2.0 繁體中文套件';
-const ENGINE_VERSION = '2.0.10';
+const ENGINE_VERSION = '2.0.11';
 const SIGNATURE = 'ZH-HANT-TW';
 
 const SIGNATURE_START = '/* --- ANTIGRAVITY ZH-HANT-TW LOCALIZATION START --- */';
@@ -169,6 +169,26 @@ function generateJs() {
         [/^Connecting to (.+)…$/, '正在連線至 ', '…']
     ];
 
+    const sshExtendedConnectionStatusRules = [
+        [/^Waiting for another window to finish installing on (.+)…$/, match => '正在等待另一個視窗完成 ' + match[1] + ' 上的安裝…'],
+        [/^Replacing an invalid server binary on (.+)…$/, match => '正在替換 ' + match[1] + ' 上無效的伺服器執行檔…'],
+        [/^Checking whether another host still runs your Antigravity server…$/, match => '正在檢查其他主機是否仍在執行您的 Antigravity 伺服器…'],
+        [/^Moving the Antigravity server to (.+)…$/, match => '正在將 Antigravity 伺服器移至 ' + match[1] + '…']
+    ];
+
+    const sshDisconnectedHeadingRules = [
+        [/^Reconnecting to (.+)…$/, match => '正在重新連線至 ' + match[1] + '…'],
+        [/^Disconnected from (.+)$/, match => '已中斷與 ' + match[1] + ' 的連線']
+    ];
+
+    const sshDisconnectedBodyRules = [
+        [/^This window opens it again once it has started\.$/, match => '伺服器啟動後，此視窗會再次開啟。'],
+        [/^Its server on (.+) stopped, and its agents with it\.$/, match => match[1] + ' 上的伺服器已停止，其 Agent 也一併停止。'],
+        [/^Agents keep running on (.+) unless its server stopped\.$/, match => '除非伺服器已停止，否則 Agent 仍會在 ' + match[1] + ' 上執行。'],
+        [/^Agents keep running on (.+)\.$/, match => 'Agent 仍會在 ' + match[1] + ' 上執行。'],
+        [/^Its agents on (.+) stopped with it\.$/, match => match[1] + ' 上的 Agent 已隨伺服器一併停止。']
+    ];
+
     function formatLimitDuration(value, abbreviated) {
         const match = abbreviated
             ? value.match(/^(\\d+)\\s*([dhm])(?:\\s+(\\d+)\\s*([dhm]))?(?:\\s+(\\d+)\\s*([dhm]))?$/i)
@@ -224,6 +244,18 @@ function generateJs() {
         const breakdownCountMatch = valNorm.match(/^Show ([0-9]+) breakdowns?$/);
         if (breakdownCountMatch) {
             return '顯示 ' + breakdownCountMatch[1] + ' 項明細';
+        }
+        for (const [pattern, translate] of sshExtendedConnectionStatusRules) {
+            const match = valNorm.match(pattern);
+            if (match) return translate(match);
+        }
+        for (const [pattern, translate] of sshDisconnectedHeadingRules) {
+            const match = valNorm.match(pattern);
+            if (match) return translate(match);
+        }
+        for (const [pattern, translate] of sshDisconnectedBodyRules) {
+            const match = valNorm.match(pattern);
+            if (match) return translate(match);
         }
         for (const [pattern, prefix, suffix] of sshConnectionStatusRules) {
             const match = valNorm.match(pattern);
@@ -935,19 +967,288 @@ function escapeRegExp(string) {
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function closeAntigravityProcesses() {
-    console.log('[1] 正在關閉 Antigravity，以避免檔案被占用...');
+function listMacAntigravityUpdaterProcesses(installDir) {
+    const selectedAppDir = path.resolve(installDir);
+    let appDir = selectedAppDir;
+    while (!appDir.endsWith('.app') && path.dirname(appDir) !== appDir) {
+        appDir = path.dirname(appDir);
+    }
+    if (!appDir.endsWith('.app')) {
+        throw new Error(`無法從所選路徑識別 Antigravity.app：${installDir}`);
+    }
+
+    const appPaths = [selectedAppDir, fs.realpathSync(selectedAppDir), appDir, fs.realpathSync(appDir)];
+    const output = child_process.execFileSync('/bin/ps', ['-ww', '-axo', 'pid=,command='], { encoding: 'utf-8' });
+    return output.split('\n').flatMap(line => {
+        const match = line.match(/^\s*(\d+)\s+(.+)$/);
+        if (!match) return [];
+        const command = match[2];
+        const hasUpdaterSignature = /(?:^|[\/\s])ShipIt(?:\s|$)/i.test(command)
+            || /\bSquirrel\b.*\bUpdater\b/i.test(command);
+        const belongsToAntigravity = command.includes('com.google.antigravity')
+            || command.includes('Antigravity.app')
+            || appPaths.some(appPath => command.includes(appPath));
+        if (!hasUpdaterSignature || !belongsToAntigravity) return [];
+        return [{ pid: Number(match[1]), command }];
+    });
+}
+
+function resolveMacTargetAppDir(installDir) {
+    let appDir = path.resolve(installDir);
+    while (!appDir.endsWith('.app') && path.dirname(appDir) !== appDir) {
+        appDir = path.dirname(appDir);
+    }
+    if (!appDir.endsWith('.app')) {
+        throw new Error(`無法從所選路徑識別 Antigravity.app：${installDir}`);
+    }
+    return appDir;
+}
+
+function resolveMacConsoleUserHome() {
+    const consoleUser = child_process.execFileSync('/usr/bin/stat', ['-f', '%Su', '/dev/console'], {
+        encoding: 'utf-8'
+    }).trim();
+    if (!consoleUser || /^(?:root|loginwindow)$/i.test(consoleUser)
+        || consoleUser === '.' || consoleUser === '..' || !/^[A-Za-z0-9._-]+$/.test(consoleUser)) {
+        throw new Error(`無法可靠確認目前 macOS console user：${consoleUser || '(空值)'}`);
+    }
+
+    const userRecord = child_process.execFileSync('/usr/bin/dscacheutil', [
+        '-q', 'user', '-a', 'name', consoleUser
+    ], { encoding: 'utf-8' });
+    const userNames = userRecord.split(/\r?\n/).flatMap(line => {
+        const match = line.match(/^name:\s*(.+)$/);
+        return match ? [match[1]] : [];
+    });
+    const homeLines = userRecord.split(/\r?\n/).flatMap(line => {
+        const match = line.match(/^dir:\s*(.+)$/);
+        return match ? [match[1]] : [];
+    });
+    if (userNames.length !== 1 || userNames[0] !== consoleUser || homeLines.length !== 1) {
+        throw new Error(`無法可靠確認 console user ${consoleUser} 的 home`);
+    }
+
+    const home = homeLines[0];
+    if (!home || home === '/' || home.includes('\0') || !path.isAbsolute(home)
+        || path.resolve(home) !== home || !fs.statSync(home).isDirectory()) {
+        throw new Error(`console user ${consoleUser} 的 home 無法可靠確認`);
+    }
+    fs.realpathSync(home);
+    return home;
+}
+
+function isSafeMacPathName(value) {
+    return typeof value === 'string' && value.length > 0 && value.trim() === value
+        && value !== '.' && value !== '..' && !path.isAbsolute(value)
+        && !/[\\/:\0]/.test(value) && path.basename(value) === value;
+}
+
+function readMacUpdaterCacheDirName(appDir) {
+    const configPath = path.join(appDir, 'Contents', 'Resources', 'app-update.yml');
+    const configStat = fs.lstatSync(configPath);
+    if (!configStat.isFile()) {
+        throw new Error(`app-update.yml 不是一般檔案：${configPath}`);
+    }
+
+    const lines = fs.readFileSync(configPath, 'utf-8').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const matches = lines.flatMap(line => {
+        const match = line.match(/^updaterCacheDirName:\s*(.*?)\s*$/);
+        return match ? [match[1]] : [];
+    });
+    if (matches.length !== 1 || !isSafeMacPathName(matches[0])) {
+        throw new Error('app-update.yml 的 updaterCacheDirName 不是安全的單一路徑名稱');
+    }
+    return matches[0];
+}
+
+function lstatMacUpdaterPath(filePath) {
+    try {
+        return fs.lstatSync(filePath);
+    } catch (error) {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+    }
+}
+
+function sha512FileBase64(filePath) {
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+    const fd = fs.openSync(filePath, flags);
+    try {
+        if (!fs.fstatSync(fd).isFile()) {
+            throw new Error(`更新檔案不是一般檔案：${filePath}`);
+        }
+        const hash = crypto.createHash('sha512');
+        const buffer = Buffer.allocUnsafe(1024 * 1024);
+        let bytesRead;
+        while ((bytesRead = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+            hash.update(buffer.subarray(0, bytesRead));
+        }
+        return hash.digest('base64');
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
+function parseMacPlist(plistData, sourceDescription) {
+    const jsonData = child_process.execFileSync('/usr/bin/plutil', [
+        '-convert', 'json', '-o', '-', '-'
+    ], { input: plistData, maxBuffer: 10 * 1024 * 1024 });
+    const plist = JSON.parse(jsonData.toString('utf-8'));
+    if (!plist || typeof plist !== 'object' || Array.isArray(plist)) {
+        throw new Error(`${sourceDescription} 無法解析為 plist object`);
+    }
+    return plist;
+}
+
+function readMacBundleInfo(plist, sourceDescription) {
+    const keys = ['CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion'];
+    for (const key of keys) {
+        if (typeof plist[key] !== 'string' || plist[key].trim().length === 0) {
+            throw new Error(`${sourceDescription} 缺少有效的 ${key}`);
+        }
+    }
+    return {
+        bundleId: plist.CFBundleIdentifier,
+        shortVersion: plist.CFBundleShortVersionString,
+        bundleVersion: plist.CFBundleVersion
+    };
+}
+
+function compareNumericVersions(leftVersion, rightVersion) {
+    const parseVersion = version => {
+        if (typeof version !== 'string' || !/^\d+(?:\.\d+)*$/.test(version)) {
+            throw new Error(`版本格式無效：${String(version)}`);
+        }
+        return version.split('.').map(part => BigInt(part));
+    };
+
+    const left = parseVersion(leftVersion);
+    const right = parseVersion(rightVersion);
+    const count = Math.max(left.length, right.length);
+    for (let i = 0; i < count; i++) {
+        const leftPart = left[i] ?? 0n;
+        const rightPart = right[i] ?? 0n;
+        if (leftPart < rightPart) return -1;
+        if (leftPart > rightPart) return 1;
+    }
+    return 0;
+}
+
+function inspectMacPendingUpdate(installDir) {
+    const appDir = resolveMacTargetAppDir(installDir);
+    const consoleUserHome = resolveMacConsoleUserHome();
+    const updaterCacheDirName = readMacUpdaterCacheDirName(appDir);
+    const cacheDir = path.join(consoleUserHome, 'Library', 'Caches', updaterCacheDirName);
+    const pendingDir = path.join(cacheDir, 'pending');
+    const pendingStat = lstatMacUpdaterPath(pendingDir);
+    if (!pendingStat) return null;
+    if (!pendingStat.isDirectory()) {
+        throw new Error(`updater pending 不是一般目錄：${pendingDir}`);
+    }
+
+    const metadataPath = path.join(pendingDir, 'update-info.json');
+    const metadataStat = lstatMacUpdaterPath(metadataPath);
+    if (!metadataStat || !metadataStat.isFile()) {
+        throw new Error(`updater pending 缺少一般檔案 update-info.json：${metadataPath}`);
+    }
+
+    const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)
+        || typeof metadata.fileName !== 'string' || metadata.fileName.length === 0
+        || typeof metadata.sha512 !== 'string' || metadata.sha512.length === 0) {
+        throw new Error('update-info.json 必須是 object，且 fileName、sha512 必須是非空字串');
+    }
+    if (!isSafeMacPathName(metadata.fileName)) {
+        throw new Error('update-info.json 的 fileName 不是安全 basename');
+    }
+
+    const updatePath = path.join(pendingDir, metadata.fileName);
+    const updateStat = lstatMacUpdaterPath(updatePath);
+    if (!updateStat || !updateStat.isFile()) {
+        throw new Error(`metadata 指向的更新檔案不存在或不是一般檔案：${updatePath}`);
+    }
+    const actualSha512 = sha512FileBase64(updatePath);
+    if (actualSha512 !== metadata.sha512) {
+        throw new Error('pending 更新檔案的 SHA-512 不符');
+    }
+
+    const plistEntry = 'Antigravity.app/Contents/Info.plist';
+    const zipListing = child_process.execFileSync('/usr/bin/unzip', ['-l', updatePath], {
+        encoding: 'utf-8', maxBuffer: 16 * 1024 * 1024
+    });
+    const plistEntryCount = zipListing.split(/\r?\n/).filter(line => {
+        const match = line.match(/^\s*\d+\s+\S+\s+\S+\s+(.*)$/);
+        return match && match[1] === plistEntry;
+    }).length;
+    if (plistEntryCount !== 1) {
+        throw new Error(`pending ZIP 必須恰好包含一份 ${plistEntry}，實際為 ${plistEntryCount}`);
+    }
+
+    const pendingPlistData = child_process.execFileSync('/usr/bin/unzip', [
+        '-p', updatePath, plistEntry
+    ], { maxBuffer: 10 * 1024 * 1024 });
+    const installedPlistPath = path.join(appDir, 'Contents', 'Info.plist');
+    if (!fs.lstatSync(installedPlistPath).isFile()) {
+        throw new Error(`installed Info.plist 不是一般檔案：${installedPlistPath}`);
+    }
+    const installedInfo = readMacBundleInfo(
+        parseMacPlist(fs.readFileSync(installedPlistPath), 'installed Info.plist'),
+        'installed Info.plist'
+    );
+    const pendingInfo = readMacBundleInfo(
+        parseMacPlist(pendingPlistData, 'pending Info.plist'),
+        'pending Info.plist'
+    );
+    if (installedInfo.bundleId !== 'com.google.antigravity'
+        || pendingInfo.bundleId !== installedInfo.bundleId) {
+        throw new Error(`bundle ID 不符：installed=${installedInfo.bundleId}，pending=${pendingInfo.bundleId}`);
+    }
+
+    let comparison;
+    try {
+        comparison = compareNumericVersions(pendingInfo.shortVersion, installedInfo.shortVersion);
+    } catch (error) {
+        throw new Error(`無法比較版本：installed=${installedInfo.shortVersion} (${installedInfo.bundleVersion})，pending=${pendingInfo.shortVersion} (${pendingInfo.bundleVersion})；${error.message}`);
+    }
+    return { comparison, installedInfo, pendingInfo };
+}
+
+function ensureMacUpdaterIdle(installDir) {
+    const status = checkMacUpdaterStatus(installDir);
+    if (status !== 0) {
+        console.warn('為避免官方更新途中被干擾而造成應用程式損毀，本次作業未停止任何程序，也未修改 app.asar。');
+        console.warn('請等待官方更新完成，重新開啟 Antigravity 確認版本後，關閉程式並再次執行本工具。');
+    }
+    return status;
+}
+
+function checkMacUpdaterStatus(installDir) {
+    if (process.platform !== 'darwin') {
+        console.error('[錯誤] --check-updater 僅支援 macOS。');
+        return 21;
+    }
 
     try {
-        if (process.platform === 'win32') {
-            child_process.execSync('taskkill /f /im Antigravity.exe /t >nul 2>nul');
-        } else {
-            child_process.execSync('pkill -f Antigravity > /dev/null 2>&1');
+        const pendingUpdate = inspectMacPendingUpdate(installDir);
+        if (pendingUpdate && pendingUpdate.comparison > 0) {
+            const { installedInfo, pendingInfo } = pendingUpdate;
+            console.warn('[安全中止] 官方更新已下載並等待 Antigravity 退出安裝。');
+            console.warn(`installed=${installedInfo.shortVersion} (${installedInfo.bundleVersion})，pending=${pendingInfo.shortVersion} (${pendingInfo.bundleVersion})`);
+            return 20;
         }
-    } catch (e) {}
-
-    const start = Date.now();
-    while (Date.now() - start < 1500) {}
+        if (pendingUpdate) {
+            const { installedInfo, pendingInfo } = pendingUpdate;
+            console.log(`[更新檢查] pending=${pendingInfo.shortVersion} (${pendingInfo.bundleVersion}) 不高於 installed=${installedInfo.shortVersion} (${installedInfo.bundleVersion})，繼續檢查官方 updater 程序。`);
+        }
+        if (listMacAntigravityUpdaterProcesses(installDir).length > 0) {
+            console.warn('[安全中止] 偵測到 Antigravity 官方更新程序正在執行。');
+            return 20;
+        }
+        return 0;
+    } catch (error) {
+        console.error(`[錯誤] 無法可靠確認 Antigravity 官方更新狀態：${error.message}`);
+        return 21;
+    }
 }
 
 function stopMacAntigravityProcesses(installDir) {
@@ -1007,20 +1308,10 @@ function detectInstallationDir(manualDir) {
         process.exit(1);
     }
 
-    const candidates = [];
-
-    if (process.platform === 'win32') {
-        const localAppdata = process.env.LOCALAPPDATA;
-        if (localAppdata) {
-            candidates.push(path.join(localAppdata, 'Programs', 'antigravity'));
-        }
-
-        candidates.push('D:\\Antigravity');
-        candidates.push('C:\\Program Files\\Antigravity');
-    } else if (process.platform === 'darwin') {
-        candidates.push('/Applications/Antigravity.app');
-        candidates.push(path.join(process.env.HOME || '', 'Applications', 'Antigravity.app'));
-    }
+    const candidates = [
+        '/Applications/Antigravity.app',
+        path.join(process.env.HOME || '', 'Applications', 'Antigravity.app')
+    ];
 
     for (const candidate of candidates) {
         if (fs.existsSync(candidate)) {
@@ -1230,7 +1521,6 @@ function replaceMacAsar(asarPath, bakPath, candidatePath, rollbackPath, verifyIn
 function install20(resourcesDir) {
     const asarPath = path.join(resourcesDir, 'app.asar');
     const bakPath = path.join(resourcesDir, 'app.asar.bak');
-    const mac = process.platform === 'darwin';
 
     if (!fs.existsSync(asarPath)) {
         console.error(`[錯誤] 在 resources 目錄中找不到 app.asar：${resourcesDir}`);
@@ -1241,53 +1531,21 @@ function install20(resourcesDir) {
         return false;
     }
 
-    if (mac ? !stopMacAntigravityProcesses(path.dirname(path.dirname(resourcesDir))) : (closeAntigravityProcesses(), false)) {
+    const installDir = path.dirname(path.dirname(resourcesDir));
+    const updaterStatus = ensureMacUpdaterIdle(installDir);
+    if (updaterStatus !== 0) return updaterStatus;
+
+    if (!stopMacAntigravityProcesses(installDir)) {
         return false;
     }
 
     let transactionDir;
     let preserveTransaction = false;
     try {
-    if (mac) {
         transactionDir = fs.mkdtempSync(path.join(resourcesDir, '.app-asar-'));
         ensureMacBackup(asarPath, bakPath, path.join(transactionDir, 'backup.asar'));
-    }
 
-    if (!mac && !fs.existsSync(bakPath)) {
-        console.log('[備份] 正在建立官方 app.asar 備份...');
-        let backupOk = false;
-        try {
-            fs.copyFileSync(asarPath, bakPath);
-            backupOk = true;
-        } catch (copyErr) {
-            if ((copyErr.code === 'EPERM' || copyErr.code === 'EACCES') && process.platform !== 'win32') {
-                console.warn(`[備份] fs.copyFileSync 失敗 (${copyErr.code})，嘗試以 /bin/cp -p 建立備份...`);
-                const cpResult = runCommandSync(`/bin/cp -p "${asarPath}" "${bakPath}"`);
-                if (cpResult.success && fs.existsSync(bakPath)) {
-                    backupOk = true;
-                    console.log('[備份] 以 /bin/cp -p 建立備份成功。');
-                } else {
-                    console.error('[錯誤] 備份失敗：無法建立 app.asar.bak。');
-                    console.error('  可能原因：macOS 權限限制或 .app 目錄權限不足。');
-                    console.error('  建議：');
-                    console.error('    1. 嘗試以具備權限的終端機執行本腳本');
-                    console.error('    2. 或手動建立備份：');
-                    console.error(`       cp "${asarPath}" "${bakPath}"`);
-                    return false;
-                }
-            } else {
-                console.error(`[錯誤] 備份失敗：${copyErr.message}`);
-                return false;
-            }
-        }
-        if (backupOk) {
-            console.log('[備份] 備份完成。');
-        }
-    } else if (!mac) {
-        console.log('[備份] 已存在 app.asar.bak，本次沿用既有備份。');
-    }
-
-    const tempDir = mac ? path.join(transactionDir, 'unpacked') : path.join(__dirname, '_temp_asar');
+    const tempDir = path.join(transactionDir, 'unpacked');
     if (fs.existsSync(tempDir)) {
         fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -1359,7 +1617,7 @@ function install20(resourcesDir) {
     }
 
     console.log('[打包] 正在重新打包 app.asar...');
-    const candidatePath = mac ? path.join(transactionDir, 'candidate.asar') : asarPath;
+    const candidatePath = path.join(transactionDir, 'candidate.asar');
     const packRes = runAsarCommand('pack', [tempDir, candidatePath]);
     fs.rmSync(tempDir, { recursive: true, force: true });
 
@@ -1369,14 +1627,12 @@ function install20(resourcesDir) {
         return false;
     }
 
-    if (mac) {
-        verifyMacAsar(candidatePath, true);
-        const replacement = replaceMacAsar(asarPath, bakPath, candidatePath,
-            path.join(transactionDir, 'rollback.asar'), installedPath => verifyMacAsar(installedPath, true));
-        if (!replacement.success) {
-            preserveTransaction = !replacement.recovered;
-            return false;
-        }
+    verifyMacAsar(candidatePath, true);
+    const replacement = replaceMacAsar(asarPath, bakPath, candidatePath,
+        path.join(transactionDir, 'rollback.asar'), installedPath => verifyMacAsar(installedPath, true));
+    if (!replacement.success) {
+        preserveTransaction = !replacement.recovered;
+        return false;
     }
 
     console.log(`[完成] ${PROJECT_NAME} 已套用完成。`);
@@ -1398,68 +1654,55 @@ function restore20(resourcesDir) {
         return false;
     }
 
-    if (process.platform === 'darwin') {
-        if (!checkEnvironment()) return false;
-        if (!stopMacAntigravityProcesses(path.dirname(path.dirname(resourcesDir)))) return false;
-        let transactionDir;
-        let preserveTransaction = false;
-        try {
-            verifyMacAsar(bakPath, false);
-            transactionDir = fs.mkdtempSync(path.join(resourcesDir, '.app-asar-'));
-            const candidatePath = path.join(transactionDir, 'candidate.asar');
-            fs.copyFileSync(bakPath, candidatePath, fs.constants.COPYFILE_EXCL);
-            verifyMacAsar(candidatePath, false);
-            verifySameFile(bakPath, candidatePath);
-            const replacement = replaceMacAsar(asarPath, bakPath, candidatePath,
-                path.join(transactionDir, 'rollback.asar'), installedPath => {
-                    verifyMacAsar(installedPath, false);
-                    verifySameFile(bakPath, installedPath);
-                });
-            if (!replacement.success) {
-                preserveTransaction = !replacement.recovered;
-                return false;
-            }
-            try { fs.unlinkSync(bakPath); }
-            catch (error) { console.warn(`[警告] 無法移除官方備份：${error.message}`); }
-            console.log('[完成] 官方 app.asar 已還原。');
-            return true;
-        } catch (error) {
-            console.error(`[錯誤] 還原 app.asar 失敗：${error.message}`);
+    if (!checkEnvironment()) return false;
+    const installDir = path.dirname(path.dirname(resourcesDir));
+    const updaterStatus = ensureMacUpdaterIdle(installDir);
+    if (updaterStatus !== 0) return updaterStatus;
+    if (!stopMacAntigravityProcesses(installDir)) return false;
+    let transactionDir;
+    let preserveTransaction = false;
+    try {
+        verifyMacAsar(bakPath, false);
+        transactionDir = fs.mkdtempSync(path.join(resourcesDir, '.app-asar-'));
+        const candidatePath = path.join(transactionDir, 'candidate.asar');
+        fs.copyFileSync(bakPath, candidatePath, fs.constants.COPYFILE_EXCL);
+        verifyMacAsar(candidatePath, false);
+        verifySameFile(bakPath, candidatePath);
+        const replacement = replaceMacAsar(asarPath, bakPath, candidatePath,
+            path.join(transactionDir, 'rollback.asar'), installedPath => {
+                verifyMacAsar(installedPath, false);
+                verifySameFile(bakPath, installedPath);
+            });
+        if (!replacement.success) {
+            preserveTransaction = !replacement.recovered;
             return false;
-        } finally {
-            if (transactionDir && !preserveTransaction) fs.rmSync(transactionDir, { recursive: true, force: true });
         }
+        try { fs.unlinkSync(bakPath); }
+        catch (error) { console.warn(`[警告] 無法移除官方備份：${error.message}`); }
+        console.log('[完成] 官方 app.asar 已還原。');
+        return true;
+    } catch (error) {
+        console.error(`[錯誤] 還原 app.asar 失敗：${error.message}`);
+        return false;
+    } finally {
+        if (transactionDir && !preserveTransaction) fs.rmSync(transactionDir, { recursive: true, force: true });
     }
-
-    closeAntigravityProcesses();
-
-    console.log('[還原] 正在還原官方 app.asar...');
-    fs.copyFileSync(bakPath, asarPath);
-    fs.unlinkSync(bakPath);
-    console.log('[完成] 官方 app.asar 已還原。');
-    return true;
 }
 
 function locateResourcesDir(installDir, restore = false) {
     const candidates = [
-        path.join(installDir, 'resources'),
         path.join(installDir, 'Contents', 'Resources'),
         installDir
     ];
 
     for (const candidate of candidates) {
         if (fs.existsSync(path.join(candidate, 'app.asar'))
-            || (process.platform === 'darwin' && restore && fs.existsSync(path.join(candidate, 'app.asar.bak')))) {
+            || (restore && fs.existsSync(path.join(candidate, 'app.asar.bak')))) {
             return candidate;
         }
     }
 
-    const normalized = installDir.replace(/\\/g, '/').replace(/\/$/, '');
-    if (normalized.endsWith('/resources') && fs.existsSync(installDir)) {
-        return installDir;
-    }
-
-    return path.join(installDir, 'resources');
+    return path.join(installDir, 'Contents', 'Resources');
 }
 
 function printVersion() {
@@ -1471,6 +1714,7 @@ function printVersion() {
 
 function main() {
     let restore = false;
+    let checkUpdater = false;
     let manualDir = '';
 
     const args = process.argv.slice(2);
@@ -1478,6 +1722,8 @@ function main() {
     for (let i = 0; i < args.length; i++) {
         if (args[i] === '--huifu' || args[i] === '--restore') {
             restore = true;
+        } else if (args[i] === '--check-updater') {
+            checkUpdater = true;
         } else if (args[i] === '--install-dir') {
             manualDir = args[i + 1] || '';
             i++;
@@ -1487,7 +1733,19 @@ function main() {
         }
     }
 
-    if (process.platform === 'darwin' && process.env.ANTIGRAVITY_INSTALLER_MODE === '1'
+    if (checkUpdater) {
+        const installDir = manualDir || '/Applications/Antigravity.app';
+        process.exitCode = checkMacUpdaterStatus(installDir);
+        return;
+    }
+
+    if (process.platform !== 'darwin') {
+        console.error('[錯誤] v2 引擎僅支援 macOS。');
+        process.exitCode = 1;
+        return;
+    }
+
+    if (process.env.ANTIGRAVITY_INSTALLER_MODE === '1'
         && process.env.ANTIGRAVITY_GUI_CONFIRMED !== '1') {
         console.error('[錯誤] macOS 安裝工具必須先完成圖形確認。');
         process.exitCode = 1;
@@ -1510,17 +1768,19 @@ function main() {
         process.exit(1);
     }
 
-    let success;
+    let result;
 
     if (restore) {
         console.log(`====== 正在還原 ${PROJECT_NAME} ======`);
-        success = restore20(resourcesDir);
+        result = restore20(resourcesDir);
     } else {
         console.log(`====== 正在套用 ${PROJECT_NAME} ======`);
-        success = install20(resourcesDir);
+        result = install20(resourcesDir);
     }
 
-    if (!success) {
+    if (result === 20 || result === 21) {
+        process.exitCode = result;
+    } else if (!result) {
         process.exitCode = 1;
     }
 }
