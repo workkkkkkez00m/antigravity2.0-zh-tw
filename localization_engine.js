@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const PROJECT_ID = 'antigravity2-zh-hant-tw';
 const PROJECT_NAME = 'Antigravity 2.0 繁體中文套件';
-const ENGINE_VERSION = '1.0.17';
+const ENGINE_VERSION = '1.0.18';
 const SIGNATURE = 'ZH-HANT-TW';
 
 const SIGNATURE_START = '/* --- ANTIGRAVITY ZH-HANT-TW LOCALIZATION START --- */';
@@ -170,6 +170,26 @@ function generateJs() {
         [/^Connecting to (.+)…$/, '正在連線至 ', '…']
     ];
 
+    const sshExtendedConnectionStatusRules = [
+        [/^Waiting for another window to finish installing on (.+)…$/, match => '正在等待另一個視窗完成 ' + match[1] + ' 上的安裝…'],
+        [/^Replacing an invalid server binary on (.+)…$/, match => '正在替換 ' + match[1] + ' 上無效的伺服器執行檔…'],
+        [/^Checking whether another host still runs your Antigravity server…$/, match => '正在檢查其他主機是否仍在執行您的 Antigravity 伺服器…'],
+        [/^Moving the Antigravity server to (.+)…$/, match => '正在將 Antigravity 伺服器移至 ' + match[1] + '…']
+    ];
+
+    const sshDisconnectedHeadingRules = [
+        [/^Reconnecting to (.+)…$/, match => '正在重新連線至 ' + match[1] + '…'],
+        [/^Disconnected from (.+)$/, match => '已中斷與 ' + match[1] + ' 的連線']
+    ];
+
+    const sshDisconnectedBodyRules = [
+        [/^This window opens it again once it has started\\.$/, match => '伺服器啟動後，此視窗會再次開啟。'],
+        [/^Its server on (.+) stopped, and its agents with it\\.$/, match => match[1] + ' 上的伺服器已停止，其 Agent 也一併停止。'],
+        [/^Agents keep running on (.+) unless its server stopped\\.$/, match => '除非伺服器已停止，否則 Agent 仍會在 ' + match[1] + ' 上執行。'],
+        [/^Agents keep running on (.+)\\.$/, match => 'Agent 仍會在 ' + match[1] + ' 上執行。'],
+        [/^Its agents on (.+) stopped with it\\.$/, match => match[1] + ' 上的 Agent 已隨伺服器一併停止。']
+    ];
+
     function formatLimitDuration(value, abbreviated) {
         const match = abbreviated
             ? value.match(/^(\\d+)\\s*([dhm])(?:\\s+(\\d+)\\s*([dhm]))?(?:\\s+(\\d+)\\s*([dhm]))?$/i)
@@ -225,6 +245,18 @@ function generateJs() {
         const breakdownCountMatch = valNorm.match(/^Show ([0-9]+) breakdowns?$/);
         if (breakdownCountMatch) {
             return '顯示 ' + breakdownCountMatch[1] + ' 項明細';
+        }
+        for (const [pattern, translate] of sshExtendedConnectionStatusRules) {
+            const match = valNorm.match(pattern);
+            if (match) return translate(match);
+        }
+        for (const [pattern, translate] of sshDisconnectedHeadingRules) {
+            const match = valNorm.match(pattern);
+            if (match) return translate(match);
+        }
+        for (const [pattern, translate] of sshDisconnectedBodyRules) {
+            const match = valNorm.match(pattern);
+            if (match) return translate(match);
         }
         for (const [pattern, prefix, suffix] of sshConnectionStatusRules) {
             const match = valNorm.match(pattern);
@@ -962,6 +994,161 @@ function countWindowsAntigravityProcesses() {
     return Number(output);
 }
 
+function listWindowsAntigravityUpdaterProcesses(installDir) {
+    const script = '$ErrorActionPreference = "Stop"; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; try { $processes = @(Get-CimInstance Win32_Process | Select-Object ProcessId, Name, ExecutablePath, CommandLine); [Console]::Out.Write((ConvertTo-Json -InputObject $processes -Compress)) } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }';
+    const output = child_process.execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 5000
+    }).trim();
+    if (!output) throw new Error('程序查詢未回傳資料');
+
+    let processes;
+    try {
+        processes = JSON.parse(output);
+    } catch (e) {
+        throw new Error(`程序查詢輸出無法解析：${e.message}`);
+    }
+    if (!Array.isArray(processes)) throw new Error('程序查詢未回傳有效清單');
+
+    const normalizedInstallDir = path.resolve(installDir).toLowerCase();
+    return processes.filter(processInfo => {
+        if (!processInfo || typeof processInfo !== 'object'
+            || !Number.isInteger(processInfo.ProcessId)
+            || typeof processInfo.Name !== 'string'
+            || !Object.prototype.hasOwnProperty.call(processInfo, 'ExecutablePath')
+            || !Object.prototype.hasOwnProperty.call(processInfo, 'CommandLine')
+            || (processInfo.ExecutablePath !== null && typeof processInfo.ExecutablePath !== 'string')
+            || (processInfo.CommandLine !== null && typeof processInfo.CommandLine !== 'string')) {
+            throw new Error('程序查詢回傳無效欄位');
+        }
+
+        const processText = `${processInfo.Name}\n${processInfo.ExecutablePath || ''}\n${processInfo.CommandLine || ''}`;
+        const hasUpdaterSignature = /(?:^|[\\\/\s"'])(?:Update|Updater)\.exe(?:$|[\s"'])/i.test(processText)
+            || /\bSquirrel\b[\s\S]*\bUpdat(?:e|er|ed|ing)\b|\bUpdat(?:e|er|ed|ing)\b[\s\S]*\bSquirrel\b/i.test(processText)
+            || /(?:^|[\\\/\s"'])installer\.exe(?:$|[\s"'])[\s\S]*(?:^|[\s"'])(?:--updated(?:$|[\s"'])|--package-file=)/i.test(processText);
+        if (!hasUpdaterSignature) return false;
+
+        const ownershipValues = [processInfo.ExecutablePath, processInfo.CommandLine]
+            .filter(value => value !== null && value.trim() !== '');
+        if (ownershipValues.length === 0) {
+            throw new Error(`無法確認更新程序 PID ${processInfo.ProcessId} 的歸屬`);
+        }
+        return ownershipValues.some(value => {
+            const normalizedValue = value.toLowerCase();
+            return normalizedValue.includes(normalizedInstallDir)
+                || normalizedValue.includes('antigravity')
+                || normalizedValue.includes('com.google.antigravity');
+        });
+    });
+}
+
+function readWindowsExeFileVersion(filePath) {
+    const script = '$ErrorActionPreference = "Stop"; try { $filePath = [Environment]::GetEnvironmentVariable("ANTIGRAVITY_VERSION_FILE", "Process"); if ([string]::IsNullOrWhiteSpace($filePath)) { throw "Missing file path" }; $item = Get-Item -LiteralPath $filePath -ErrorAction Stop; if ($item.PSIsContainer) { throw "Path is not a file" }; [Console]::Out.Write($item.VersionInfo.FileVersion) } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }';
+    const version = child_process.execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 5000,
+        env: { ...process.env, ANTIGRAVITY_VERSION_FILE: filePath }
+    }).trim();
+    if (!/^\d+(?:\.\d+){1,3}$/.test(version)) throw new Error(`Invalid FileVersion: ${version}`);
+    return version;
+}
+
+function compareWindowsFileVersions(left, right) {
+    const leftParts = left.split('.').map(BigInt);
+    const rightParts = right.split('.').map(BigInt);
+    for (let index = 0; index < 4; index++) {
+        const difference = (leftParts[index] || 0n) - (rightParts[index] || 0n);
+        if (difference !== 0n) return difference > 0n ? 1 : -1;
+    }
+    return 0;
+}
+
+function hasValidWindowsPendingUpdate(installDir) {
+    const updateConfig = fs.readFileSync(path.join(installDir, 'resources', 'app-update.yml'), 'utf8');
+    const cacheNameMatch = updateConfig.match(/^[ \t]*updaterCacheDirName[ \t]*:[ \t]*(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^#\r\n]+?))[ \t]*(?:#.*)?$/m);
+    if (!cacheNameMatch) throw new Error('app-update.yml 缺少有效的 updaterCacheDirName');
+
+    const updaterCacheDirName = (cacheNameMatch[1] || cacheNameMatch[2] || cacheNameMatch[3]).trim();
+    if (!updaterCacheDirName || path.win32.basename(updaterCacheDirName) !== updaterCacheDirName
+        || path.win32.isAbsolute(updaterCacheDirName) || updaterCacheDirName.includes(':')
+        || updaterCacheDirName === '.' || updaterCacheDirName === '..') {
+        throw new Error('app-update.yml 的 updaterCacheDirName 不安全');
+    }
+    if (!process.env.LOCALAPPDATA) throw new Error('找不到 LOCALAPPDATA');
+
+    const pendingDir = path.join(process.env.LOCALAPPDATA, updaterCacheDirName, 'pending');
+    let pendingStat;
+    try {
+        pendingStat = fs.lstatSync(pendingDir);
+    } catch (error) {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+    }
+    if (!pendingStat.isDirectory()) throw new Error('pending 路徑不是目錄');
+
+    const updateInfoPath = path.join(pendingDir, 'update-info.json');
+    if (!fs.existsSync(updateInfoPath)) throw new Error('pending 缺少 update-info.json');
+
+    let updateInfo;
+    try {
+        updateInfo = JSON.parse(fs.readFileSync(updateInfoPath, 'utf8'));
+    } catch (error) {
+        throw new Error(`update-info.json 無法解析：${error.message}`);
+    }
+    if (!updateInfo || Array.isArray(updateInfo) || typeof updateInfo !== 'object'
+        || typeof updateInfo.fileName !== 'string' || typeof updateInfo.sha512 !== 'string') {
+        throw new Error('update-info.json 缺少有效欄位');
+    }
+
+    const fileName = updateInfo.fileName;
+    if (!fileName || path.win32.basename(fileName) !== fileName
+        || path.win32.isAbsolute(fileName) || fileName.includes(':') || fileName.trim() !== fileName
+        || fileName === '.' || fileName === '..') {
+        throw new Error('update-info.json 的 fileName 不安全');
+    }
+
+    const updatePath = path.join(pendingDir, fileName);
+    if (!fs.existsSync(updatePath) || !fs.lstatSync(updatePath).isFile()) {
+        throw new Error('pending 更新檔不存在或不是一般檔案');
+    }
+    if (fileDigest(updatePath, 'sha512', 'base64') !== updateInfo.sha512) {
+        throw new Error('pending 更新檔 SHA-512 不符');
+    }
+    const installedVersion = readWindowsExeFileVersion(path.join(installDir, 'Antigravity.exe'));
+    const pendingVersion = readWindowsExeFileVersion(updatePath);
+    return compareWindowsFileVersions(pendingVersion, installedVersion) > 0;
+}
+
+function checkWindowsUpdaterStatus(installDir) {
+    if (process.platform !== 'win32') {
+        console.error('[錯誤] Windows 官方更新檢查僅支援 Windows。');
+        return 21;
+    }
+
+    try {
+        if (hasValidWindowsPendingUpdate(installDir)) {
+            console.warn('[安全中止] 偵測到 Antigravity 官方更新已下載並等待重新啟動。');
+            return 20;
+        }
+    } catch (error) {
+        console.error(`[錯誤] 無法確認 Antigravity 官方 pending 更新狀態：${error.message}`);
+        return 21;
+    }
+
+    try {
+        if (listWindowsAntigravityUpdaterProcesses(installDir).length > 0) {
+            console.warn('[安全中止] 偵測到 Antigravity 官方更新程序正在執行。');
+            return 20;
+        }
+        return 0;
+    } catch (error) {
+        console.error(`[錯誤] 無法檢查 Antigravity 官方更新程序：${error.message}`);
+        return 21;
+    }
+}
+
 function listMacAntigravityProcesses(appDir) {
     const appPaths = [appDir, fs.realpathSync(appDir)];
     const output = child_process.execFileSync('/bin/ps', ['-ww', '-axo', 'pid=,command='], { encoding: 'utf-8' });
@@ -972,6 +1159,281 @@ function listMacAntigravityProcesses(appDir) {
         if (!appPaths.some(appPath => command.startsWith(`${appPath}/Contents/`))) return [];
         return [{ pid: Number(match[1]), command }];
     });
+}
+
+function listMacAntigravityUpdaterProcesses(installDir) {
+    const selectedAppDir = path.resolve(installDir);
+    let appDir = selectedAppDir;
+    while (!appDir.endsWith('.app') && path.dirname(appDir) !== appDir) {
+        appDir = path.dirname(appDir);
+    }
+    if (!appDir.endsWith('.app')) {
+        throw new Error(`無法從所選路徑識別 Antigravity.app：${installDir}`);
+    }
+
+    const appPaths = [selectedAppDir, fs.realpathSync(selectedAppDir), appDir, fs.realpathSync(appDir)];
+    const output = child_process.execFileSync('/bin/ps', ['-ww', '-axo', 'pid=,command='], { encoding: 'utf-8' });
+    return output.split('\n').flatMap(line => {
+        const match = line.match(/^\s*(\d+)\s+(.+)$/);
+        if (!match) return [];
+        const command = match[2];
+        const hasUpdaterSignature = /(?:^|[\/\s])ShipIt(?:\s|$)/i.test(command)
+            || /\bSquirrel\b.*\bUpdater\b/i.test(command);
+        const belongsToAntigravity = command.includes('com.google.antigravity')
+            || command.includes('Antigravity.app')
+            || appPaths.some(appPath => command.includes(appPath));
+        if (!hasUpdaterSignature || !belongsToAntigravity) return [];
+        return [{ pid: Number(match[1]), command }];
+    });
+}
+
+function resolveMacTargetAppDir(installDir) {
+    let appDir = path.resolve(installDir);
+    while (!appDir.endsWith('.app') && path.dirname(appDir) !== appDir) {
+        appDir = path.dirname(appDir);
+    }
+    if (!appDir.endsWith('.app')) {
+        throw new Error(`無法從所選路徑識別 Antigravity.app：${installDir}`);
+    }
+    return appDir;
+}
+
+function resolveMacConsoleUserHome() {
+    const consoleUser = child_process.execFileSync('/usr/bin/stat', ['-f', '%Su', '/dev/console'], {
+        encoding: 'utf-8'
+    }).trim();
+    if (!consoleUser || /^(?:root|loginwindow)$/i.test(consoleUser)
+        || consoleUser === '.' || consoleUser === '..' || !/^[A-Za-z0-9._-]+$/.test(consoleUser)) {
+        throw new Error(`無法可靠確認目前 macOS console user：${consoleUser || '(空值)'}`);
+    }
+
+    const userRecord = child_process.execFileSync('/usr/bin/dscacheutil', [
+        '-q', 'user', '-a', 'name', consoleUser
+    ], { encoding: 'utf-8' });
+    const userNames = userRecord.split(/\r?\n/).flatMap(line => {
+        const match = line.match(/^name:\s*(.+)$/);
+        return match ? [match[1]] : [];
+    });
+    const homeLines = userRecord.split(/\r?\n/).flatMap(line => {
+        const match = line.match(/^dir:\s*(.+)$/);
+        return match ? [match[1]] : [];
+    });
+    if (userNames.length !== 1 || userNames[0] !== consoleUser || homeLines.length !== 1) {
+        throw new Error(`無法可靠確認 console user ${consoleUser} 的 home`);
+    }
+
+    const home = homeLines[0];
+    if (!home || home === '/' || home.includes('\0') || !path.isAbsolute(home)
+        || path.resolve(home) !== home || !fs.statSync(home).isDirectory()) {
+        throw new Error(`console user ${consoleUser} 的 home 無法可靠確認`);
+    }
+    fs.realpathSync(home);
+    return home;
+}
+
+function isSafeMacPathName(value) {
+    return typeof value === 'string' && value.length > 0 && value.trim() === value
+        && value !== '.' && value !== '..' && !path.isAbsolute(value)
+        && !/[\\/:\0]/.test(value) && path.basename(value) === value;
+}
+
+function readMacUpdaterCacheDirName(appDir) {
+    const configPath = path.join(appDir, 'Contents', 'Resources', 'app-update.yml');
+    const configStat = fs.lstatSync(configPath);
+    if (!configStat.isFile()) {
+        throw new Error(`app-update.yml 不是一般檔案：${configPath}`);
+    }
+
+    const lines = fs.readFileSync(configPath, 'utf-8').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const matches = lines.flatMap(line => {
+        const match = line.match(/^updaterCacheDirName:\s*(.*?)\s*$/);
+        return match ? [match[1]] : [];
+    });
+    if (matches.length !== 1 || !isSafeMacPathName(matches[0])) {
+        throw new Error('app-update.yml 的 updaterCacheDirName 不是安全的單一路徑名稱');
+    }
+    return matches[0];
+}
+
+function lstatMacUpdaterPath(filePath) {
+    try {
+        return fs.lstatSync(filePath);
+    } catch (error) {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+    }
+}
+
+function sha512FileBase64(filePath) {
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+    const fd = fs.openSync(filePath, flags);
+    try {
+        if (!fs.fstatSync(fd).isFile()) {
+            throw new Error(`更新檔案不是一般檔案：${filePath}`);
+        }
+        const hash = crypto.createHash('sha512');
+        const buffer = Buffer.allocUnsafe(1024 * 1024);
+        let bytesRead;
+        while ((bytesRead = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+            hash.update(buffer.subarray(0, bytesRead));
+        }
+        return hash.digest('base64');
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
+function parseMacPlist(plistData, sourceDescription) {
+    const jsonData = child_process.execFileSync('/usr/bin/plutil', [
+        '-convert', 'json', '-o', '-', '-'
+    ], { input: plistData, maxBuffer: 10 * 1024 * 1024 });
+    const plist = JSON.parse(jsonData.toString('utf-8'));
+    if (!plist || typeof plist !== 'object' || Array.isArray(plist)) {
+        throw new Error(`${sourceDescription} 無法解析為 plist object`);
+    }
+    return plist;
+}
+
+function readMacBundleInfo(plist, sourceDescription) {
+    const keys = ['CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion'];
+    for (const key of keys) {
+        if (typeof plist[key] !== 'string' || plist[key].trim().length === 0) {
+            throw new Error(`${sourceDescription} 缺少有效的 ${key}`);
+        }
+    }
+    return {
+        bundleId: plist.CFBundleIdentifier,
+        shortVersion: plist.CFBundleShortVersionString,
+        bundleVersion: plist.CFBundleVersion
+    };
+}
+
+function compareNumericVersions(leftVersion, rightVersion) {
+    const parseVersion = version => {
+        if (typeof version !== 'string' || !/^\d+(?:\.\d+)*$/.test(version)) {
+            throw new Error(`版本格式無效：${String(version)}`);
+        }
+        return version.split('.').map(part => BigInt(part));
+    };
+
+    const left = parseVersion(leftVersion);
+    const right = parseVersion(rightVersion);
+    const count = Math.max(left.length, right.length);
+    for (let i = 0; i < count; i++) {
+        const leftPart = left[i] ?? 0n;
+        const rightPart = right[i] ?? 0n;
+        if (leftPart < rightPart) return -1;
+        if (leftPart > rightPart) return 1;
+    }
+    return 0;
+}
+
+function inspectMacPendingUpdate(installDir) {
+    const appDir = resolveMacTargetAppDir(installDir);
+    const consoleUserHome = resolveMacConsoleUserHome();
+    const updaterCacheDirName = readMacUpdaterCacheDirName(appDir);
+    const cacheDir = path.join(consoleUserHome, 'Library', 'Caches', updaterCacheDirName);
+    const pendingDir = path.join(cacheDir, 'pending');
+    const pendingStat = lstatMacUpdaterPath(pendingDir);
+    if (!pendingStat) return null;
+    if (!pendingStat.isDirectory()) {
+        throw new Error(`updater pending 不是一般目錄：${pendingDir}`);
+    }
+
+    const metadataPath = path.join(pendingDir, 'update-info.json');
+    const metadataStat = lstatMacUpdaterPath(metadataPath);
+    if (!metadataStat || !metadataStat.isFile()) {
+        throw new Error(`updater pending 缺少一般檔案 update-info.json：${metadataPath}`);
+    }
+
+    const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)
+        || typeof metadata.fileName !== 'string' || metadata.fileName.length === 0
+        || typeof metadata.sha512 !== 'string' || metadata.sha512.length === 0) {
+        throw new Error('update-info.json 必須是 object，且 fileName、sha512 必須是非空字串');
+    }
+    if (!isSafeMacPathName(metadata.fileName)) {
+        throw new Error('update-info.json 的 fileName 不是安全 basename');
+    }
+
+    const updatePath = path.join(pendingDir, metadata.fileName);
+    const updateStat = lstatMacUpdaterPath(updatePath);
+    if (!updateStat || !updateStat.isFile()) {
+        throw new Error(`metadata 指向的更新檔案不存在或不是一般檔案：${updatePath}`);
+    }
+    const actualSha512 = sha512FileBase64(updatePath);
+    if (actualSha512 !== metadata.sha512) {
+        throw new Error('pending 更新檔案的 SHA-512 不符');
+    }
+
+    const plistEntry = 'Antigravity.app/Contents/Info.plist';
+    const zipListing = child_process.execFileSync('/usr/bin/unzip', ['-l', updatePath], {
+        encoding: 'utf-8', maxBuffer: 16 * 1024 * 1024
+    });
+    const plistEntryCount = zipListing.split(/\r?\n/).filter(line => {
+        const match = line.match(/^\s*\d+\s+\S+\s+\S+\s+(.*)$/);
+        return match && match[1] === plistEntry;
+    }).length;
+    if (plistEntryCount !== 1) {
+        throw new Error(`pending ZIP 必須恰好包含一份 ${plistEntry}，實際為 ${plistEntryCount}`);
+    }
+
+    const pendingPlistData = child_process.execFileSync('/usr/bin/unzip', [
+        '-p', updatePath, plistEntry
+    ], { maxBuffer: 10 * 1024 * 1024 });
+    const installedPlistPath = path.join(appDir, 'Contents', 'Info.plist');
+    if (!fs.lstatSync(installedPlistPath).isFile()) {
+        throw new Error(`installed Info.plist 不是一般檔案：${installedPlistPath}`);
+    }
+    const installedInfo = readMacBundleInfo(
+        parseMacPlist(fs.readFileSync(installedPlistPath), 'installed Info.plist'),
+        'installed Info.plist'
+    );
+    const pendingInfo = readMacBundleInfo(
+        parseMacPlist(pendingPlistData, 'pending Info.plist'),
+        'pending Info.plist'
+    );
+    if (installedInfo.bundleId !== 'com.google.antigravity'
+        || pendingInfo.bundleId !== installedInfo.bundleId) {
+        throw new Error(`bundle ID 不符：installed=${installedInfo.bundleId}，pending=${pendingInfo.bundleId}`);
+    }
+
+    let comparison;
+    try {
+        comparison = compareNumericVersions(pendingInfo.shortVersion, installedInfo.shortVersion);
+    } catch (error) {
+        throw new Error(`無法比較版本：installed=${installedInfo.shortVersion} (${installedInfo.bundleVersion})，pending=${pendingInfo.shortVersion} (${pendingInfo.bundleVersion})；${error.message}`);
+    }
+    return { comparison, installedInfo, pendingInfo };
+}
+
+function checkMacUpdaterStatus(installDir) {
+    if (process.platform !== 'darwin') {
+        console.error('[錯誤] macOS 官方更新檢查僅支援 macOS。');
+        return 21;
+    }
+
+    try {
+        const pendingUpdate = inspectMacPendingUpdate(installDir);
+        if (pendingUpdate && pendingUpdate.comparison > 0) {
+            const { installedInfo, pendingInfo } = pendingUpdate;
+            console.warn('[安全中止] 官方更新已下載並等待 Antigravity 退出安裝。');
+            console.warn(`installed=${installedInfo.shortVersion} (${installedInfo.bundleVersion})，pending=${pendingInfo.shortVersion} (${pendingInfo.bundleVersion})`);
+            return 20;
+        }
+        if (pendingUpdate) {
+            const { installedInfo, pendingInfo } = pendingUpdate;
+            console.log(`[更新檢查] pending=${pendingInfo.shortVersion} (${pendingInfo.bundleVersion}) 不高於 installed=${installedInfo.shortVersion} (${installedInfo.bundleVersion})，繼續檢查官方 updater 程序。`);
+        }
+        if (listMacAntigravityUpdaterProcesses(installDir).length > 0) {
+            console.warn('[安全中止] 偵測到 Antigravity 官方更新程序正在執行。');
+            return 20;
+        }
+        return 0;
+    } catch (error) {
+        console.error(`[錯誤] 無法可靠確認 Antigravity 官方更新狀態：${error.message}`);
+        return 21;
+    }
 }
 
 async function stopMacAntigravityProcesses(installDir) {
@@ -1041,7 +1503,19 @@ async function confirmAntigravityExited(restore, installDir) {
         if (ready !== '1') return 'cancelled';
 
         if (process.platform === 'darwin') {
+            if (checkMacUpdaterStatus(installDir) !== 0) {
+                console.warn('為避免更新途中被強制停止而造成應用程式損毀，本次作業未停止任何程序，也未修改 app.asar。');
+                console.warn('請等待官方更新完成，重新開啟 Antigravity 確認版本後，關閉程式並再次執行本工具。');
+                return 'failed';
+            }
             return await stopMacAntigravityProcesses(installDir) ? 'ready' : 'failed';
+        }
+        if (process.platform === 'win32') {
+            if (checkWindowsUpdaterStatus(installDir) !== 0) {
+                console.warn('為避免更新途中被強制停止而造成應用程式損毀，本次作業未停止任何程序，也未修改 app.asar。');
+                console.warn('請等待官方更新完成，重新開啟 Antigravity 確認版本後，關閉程式並再次執行本工具。');
+                return 'failed';
+            }
         }
         closeAntigravityProcesses();
         if (process.platform === 'win32') {
@@ -1231,8 +1705,8 @@ function verifyAsar(asarPath, localized) {
     }
 }
 
-function fileDigest(filePath) {
-    const hash = crypto.createHash('sha256');
+function fileDigest(filePath, algorithm = 'sha256', encoding = 'hex') {
+    const hash = crypto.createHash(algorithm);
     const fd = fs.openSync(filePath, 'r');
     const buffer = Buffer.alloc(1024 * 1024);
     try {
@@ -1243,7 +1717,7 @@ function fileDigest(filePath) {
     } finally {
         fs.closeSync(fd);
     }
-    return hash.digest('hex');
+    return hash.digest(encoding);
 }
 
 function verifySameFile(source, copy) {
