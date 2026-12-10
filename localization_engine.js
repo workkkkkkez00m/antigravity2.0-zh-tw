@@ -5,7 +5,7 @@ const crypto = require('crypto');
 
 const PROJECT_ID = 'antigravity2-zh-hant-tw';
 const PROJECT_NAME = 'Antigravity 2.0 繁體中文套件';
-const ENGINE_VERSION = '2.0.11';
+const ENGINE_VERSION = '2.0.12';
 const SIGNATURE = 'ZH-HANT-TW';
 
 const SIGNATURE_START = '/* --- ANTIGRAVITY ZH-HANT-TW LOCALIZATION START --- */';
@@ -290,6 +290,11 @@ function generateJs() {
             newVal = map.get(valNorm);
         } else if (lowerMap.has(valLower)) {
             newVal = lowerMap.get(valLower);
+        } else if (originalVal.startsWith('Replace secret:')) {
+            const replaceSecretTranslation = map.get('Replace secret:');
+            if (replaceSecretTranslation) {
+                newVal = replaceSecretTranslation + originalVal.slice('Replace secret:'.length);
+            }
         } else {
             const shortcutMatch = valNorm.match(/^(.+?)(\\s+(?:↵|⏎|Enter|Return))$/);
             if (shortcutMatch) {
@@ -341,7 +346,9 @@ function generateJs() {
         if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
         const tag = el.tagName.toUpperCase();
         return tag === 'TEXTAREA' || (tag === 'INPUT'
-            && ['search', 'text'].includes((el.getAttribute('type') || 'text').toLowerCase()));
+            && (['search', 'text'].includes((el.getAttribute('type') || 'text').toLowerCase())
+                || ((el.getAttribute('type') || '').toLowerCase() === 'password'
+                    && el.getAttribute('placeholder') === 'Paste secret key (hidden after saving)')));
     }
 
     function translateAttributes(el) {
