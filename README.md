@@ -1,11 +1,11 @@
 # Antigravity 2.0 繁體中文套件
 
-**請先選擇安裝方式。兩種方式都需要先安裝 [Node.js LTS](https://nodejs.org/)（包含 npm）。**
+**請先選擇安裝方式。兩種方式都需要先安裝 [Node.js](https://nodejs.org/) 22.12.0 以上（建議 LTS，包含 npm）。**
 
 | 安裝方式 | 版本與平台 | 使用者需要做的事 |
 |----------|------------|------------------|
-| **傳統版** | v1.0.19，Windows／macOS | 下載 zip 或 Git Clone，**⚠️ 首次安裝及每次更新本套件後，先手動執行 `npm install`**，再執行安裝或還原腳本。 |
-| **圖形化版** | v2.0.12，Windows／macOS | 下載對應安裝器，執行圖形化安裝或還原；**⚠️ 不需使用者手動執行 npm 指令**。 |
+| **傳統版** | v1.0.20，Windows／macOS | 下載 zip 或 Git Clone，**⚠️ 首次安裝及每次更新本套件後，先手動執行 `npm install`**，再執行安裝或還原腳本。 |
+| **圖形化版** | v2.0.13，Windows／macOS | 下載對應安裝器，執行圖形化安裝或還原；**⚠️ 不需使用者手動執行 npm 指令**。 |
 
 將 Antigravity 2.0 的介面翻譯為繁體中文（台灣）。翻譯字典以 Antigravity 2.0 v2.39.0 介面為基準。請依照下方對應的操作區塊安裝與還原。
 
@@ -37,8 +37,8 @@ Antigravity 2.0 Traditional Chinese Localization Toolkit is a source-available p
 
 ## 版本更新重點
 
-- 新增留言、模型群組、設定搜尋、外掛權限、API 金鑰、遠端環境與資源管理等介面詞彙，目前共 1,463 筆翻譯詞彙。
-- 改進動態 Secret 文字與密碼欄位 placeholder 翻譯。
+- 升級 `@electron/asar` 至 4.3.4，修復第三方相依套件漏洞。
+- Node.js 最低需求調整為 22.12.0。
 
 ## 使用畫面
 
@@ -65,7 +65,7 @@ Antigravity 2.0 Traditional Chinese Localization Toolkit is a source-available p
 | 需求項目 | 說明 |
 |----------|------|
 | **Antigravity 2.0** | 本套件的翻譯對象，需先安裝 Antigravity |
-| **Node.js LTS** | 兩種方式都需先從 [nodejs.org](https://nodejs.org/) 下載安裝；安裝時會一併安裝 npm |
+| **Node.js 22.12.0 以上（建議 LTS）** | 兩種方式都需先從 [nodejs.org](https://nodejs.org/) 下載安裝；安裝時會一併安裝 npm |
 | **npm** | 隨 Node.js 一同安裝；傳統版需手動執行 `npm install`，圖形化版不需手動執行 npm 指令 |
 
 如需確認 Node.js 與 npm，可在 Windows 命令提示字元（cmd）或 macOS 終端機（Terminal）執行：
@@ -75,15 +75,15 @@ node -v
 npm -v
 ```
 
-兩個指令都有出現版本號，即可繼續。
+確認 `node -v` 為 v22.12.0 以上，且 `npm -v` 有出現版本號，即可繼續。
 
-## 方法一：傳統版（v1.0.19，Windows／macOS）
+## 方法一：傳統版（v1.0.20，Windows／macOS）
 
 ### 下載
 
 #### 方式一：GitHub Releases（推薦）
 
-前往本專案的 [GitHub Releases](../../releases) 頁面，在 Assets 區下載 `antigravity2-zh-hant-v1.0.19.zip`，再解壓縮到任意目錄。
+前往本專案的 [GitHub Releases](../../releases) 頁面，在 Assets 區下載 `antigravity2-zh-hant-v1.0.20.zip`，再解壓縮到任意目錄。
 
 > ⚠️ 請下載完整的 `.zip` 檔案，不要只下載單一的 `.bat` 或 `.command` 檔案。安裝腳本需要搭配 `localization_engine.js`、`dicts/` 字典目錄與 `package.json` 等檔案才能正常運作。Releases zip 不包含 `node_modules/`，解壓縮後仍需執行 `npm install`。
 
@@ -106,14 +106,14 @@ npm install
 下載 zip 的 Windows 範例：
 
 ```cmd
-cd "C:\Users\你的使用者名稱\Downloads\antigravity2-zh-hant-v1.0.19"
+cd "C:\Users\你的使用者名稱\Downloads\antigravity2-zh-hant-v1.0.20"
 npm install
 ```
 
 下載 zip 的 macOS 範例：
 
 ```bash
-cd ~/Downloads/antigravity2-zh-hant-v1.0.19
+cd ~/Downloads/antigravity2-zh-hant-v1.0.20
 npm install
 ```
 
@@ -173,7 +173,7 @@ node localization_engine.js --restore
 
 > 還原時，引擎會使用首次安裝時建立的 `app.asar.bak` 回復官方原版。還原完成後，備份檔會被移除。
 
-## 方法二：圖形化版（v2.0.12，Windows／macOS）
+## 方法二：圖形化版（v2.0.13，Windows／macOS）
 
 ### 下載
 
@@ -181,20 +181,20 @@ node localization_engine.js --restore
 
 | 平台 | 安裝檔 | 還原檔 |
 |------|--------|--------|
-| Windows | `Antigravity-ZH-Hant-TW-v2.0.12-Windows-Install.exe` | `Antigravity-ZH-Hant-TW-v2.0.12-Windows-Restore.exe` |
-| macOS | `Antigravity-ZH-Hant-TW-v2.0.12-macOS-Install.pkg` | `Antigravity-ZH-Hant-TW-v2.0.12-macOS-Restore.pkg` |
+| Windows | `Antigravity-ZH-Hant-TW-v2.0.13-Windows-Install.exe` | `Antigravity-ZH-Hant-TW-v2.0.13-Windows-Restore.exe` |
+| macOS | `Antigravity-ZH-Hant-TW-v2.0.13-macOS-Install.pkg` | `Antigravity-ZH-Hant-TW-v2.0.13-macOS-Restore.pkg` |
 
 > ⚠️ **Windows SmartScreen 提醒**：目前 Windows 安裝檔尚未加入 Authenticode 程式碼簽章，因此 Windows 可能顯示 SmartScreen 警告。請只從本專案的 GitHub Releases 下載安裝檔，不要使用來路不明的轉載檔案。
 
 ### 安裝
 
-請先安裝 Antigravity 2.0 與 Node.js LTS，確認 Node.js 內建的 npm 可正常使用，並儲存目前工作。圖形化版會處理所需套件；使用者**不需手動執行 `npm install`**。安裝器不內建 Node.js，也不會自動替使用者安裝 Node.js；所需套件仍會從官方來源下載，因此安裝時需要網路連線。
+請先安裝 Antigravity 2.0 與 Node.js 22.12.0 以上（建議 LTS），確認 Node.js 內建的 npm 可正常使用，並儲存目前工作。圖形化版會處理所需套件；使用者**不需手動執行 `npm install`**。安裝器不內建 Node.js，也不會自動替使用者安裝 Node.js；所需套件仍會從官方來源下載，因此安裝時需要網路連線。
 
-下列為既有工具畫面；v2.0.12 的驗證狀態請見下方「支援狀態」。
+下列為既有工具畫面；v2.0.13 的驗證狀態請見下方「支援狀態」。
 
 #### Windows
 
-執行 `Antigravity-ZH-Hant-TW-v2.0.12-Windows-Install.exe`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **Next**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
+執行 `Antigravity-ZH-Hant-TW-v2.0.13-Windows-Install.exe`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **Next**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
 
 | 安裝工具 | 還原工具 |
 |----------|----------|
@@ -206,7 +206,7 @@ node localization_engine.js --restore
 
 #### macOS
 
-執行 `Antigravity-ZH-Hant-TW-v2.0.12-macOS-Install.pkg`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **開始安裝**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
+執行 `Antigravity-ZH-Hant-TW-v2.0.13-macOS-Install.pkg`。在安裝前確認畫面勾選同意強制退出 Antigravity 後按 **開始安裝**。確認後才會強制退出 Antigravity 與背景程序並開始安裝。
 
 | 安裝工具 | 還原工具 |
 |----------|----------|
@@ -222,8 +222,8 @@ node localization_engine.js --restore
 
 如需恢復官方英文原版，請完全退出 Antigravity，然後執行對應的還原檔：
 
-- **Windows**：`Antigravity-ZH-Hant-TW-v2.0.12-Windows-Restore.exe`
-- **macOS**：`Antigravity-ZH-Hant-TW-v2.0.12-macOS-Restore.pkg`
+- **Windows**：`Antigravity-ZH-Hant-TW-v2.0.13-Windows-Restore.exe`
+- **macOS**：`Antigravity-ZH-Hant-TW-v2.0.13-macOS-Restore.pkg`
 
 還原會使用安裝時建立的備份，將 Antigravity 回復為官方原版。
 
@@ -237,10 +237,10 @@ Antigravity 官方更新時，會重新覆蓋 `app.asar` 檔案，導致先前�
 
 | 方式 | 平台 | 安裝 | 還原 | UI 驗證 |
 |------|------|------|------|---------|
-| v1.0.19 傳統版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
-| v1.0.19 傳統版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
-| v2.0.12 圖形化版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
-| v2.0.12 圖形化版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v1.0.20 傳統版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v1.0.20 傳統版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v2.0.13 圖形化版 | macOS | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
+| v2.0.13 圖形化版 | Windows | ✅ 已通過 | ✅ 已通過 | ✅ 已通過 |
 
 > 翻譯範圍持續補齊中。若在使用過程中發現未翻譯的文字，歡迎回報。
 
@@ -284,7 +284,7 @@ Antigravity 官方更新時，會重新覆蓋 `app.asar` 檔案，導致先前�
 <details>
 <summary><strong>沒有 Node.js 可以用嗎？</strong></summary>
 
-目前不行。兩種方式都需要先安裝 [Node.js LTS](https://nodejs.org/)；圖形化安裝器不內建 Node.js，也不會自動安裝。
+目前不行。兩種方式都需要先安裝 [Node.js](https://nodejs.org/) 22.12.0 以上（建議 LTS）；圖形化安裝器不內建 Node.js，也不會自動安裝。
 </details>
 
 <details>
