@@ -11,6 +11,10 @@
 
 Antigravity 2.0 Traditional Chinese Localization Toolkit is a source-available project that translates the Antigravity 2.0 interface into Traditional Chinese. It works by unpacking and repacking the local Electron ASAR file, without modifying official core binaries or redistributing any official Antigravity files. The toolkit supports Windows and macOS, automatically creates backups, runs entirely on the user’s local machine, and avoids translating code editors, terminals, input fields, debug consoles, and other areas where localization could interfere with development workflows.
 
+## 自由贊助
+
+如果您喜歡本專案，可以透過[自由贊助頁面](https://workkkkkkez00m-open-source-shop.fourthwall.com/)請作者喝杯咖啡，支持後續開發與更新。
+
 ## 簡介
 
 **Antigravity 2.0 繁體中文套件**是一套公開且免費的介面本地化工具，透過 ASAR 展開與重新打包機制，將 Antigravity 2.0 的英文介面翻譯為繁體中文。
