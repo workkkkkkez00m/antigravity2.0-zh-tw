@@ -25,7 +25,7 @@ if ! command -v node &> /dev/null; then
 fi
 
 # 前置檢查：本地 @electron/asar CLI
-if [ ! -f "./node_modules/@electron/asar/bin/asar.js" ]; then
+if [ ! -f "./node_modules/@electron/asar/bin/asar.mjs" ]; then
     echo ""
     echo "[錯誤] 找不到本地 @electron/asar CLI。"
     echo "  請先在專案根目錄執行："

@@ -25,7 +25,7 @@ if errorlevel 1 (
 )
 
 REM Check local @electron/asar
-if not exist "%~dp0node_modules\@electron\asar\bin\asar.js" (
+if not exist "%~dp0node_modules\@electron\asar\bin\asar.mjs" (
     echo.
     echo [Error] Local @electron/asar CLI was not found.
     echo   Run this in the package root first:
