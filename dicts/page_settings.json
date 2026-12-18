@@ -690,5 +690,13 @@
     "Set up in chat": "在聊天中設定",
     "Connect an account so the agent can run automations while you're offline.": "連結帳戶，讓 Agent 在您離線時也能執行自動化。",
     "Set up or change a remote automation in chat": "在聊天中設定或變更遠端自動化",
-    "Describe what should run and when — the agent will ask any follow-up questions and configure the schedule for you.": "說明要執行的內容與時間，Agent 會視需要進一步詢問，並為您設定排程。"
+    "Describe what should run and when — the agent will ask any follow-up questions and configure the schedule for you.": "說明要執行的內容與時間，Agent 會視需要進一步詢問，並為您設定排程。",
+    "Side Panel": "側邊面板",
+    "Floating chat input": "浮動聊天輸入框",
+    "Show a floating input bar at the bottom when the side panel is maximized.": "側邊面板最大化時，在底部顯示浮動輸入列。",
+    "Browsing data": "瀏覽資料",
+    "Clear history, cookies and site data from the built-in browser, or manage cookies for each site.": "清除內建瀏覽器的瀏覽紀錄、Cookie 與網站資料，或個別管理各網站的 Cookie。",
+    "Cookies by Site": "各網站的 Cookie",
+    "Cookies the built-in browser stores for each site. Deleting a site's cookies usually signs you out of it. Other site data (local storage, IndexedDB, cache) is cleared only by Browsing data → Clear.": "內建瀏覽器為各網站儲存的 Cookie。刪除網站的 Cookie 通常會讓您登出該網站。其他網站資料（本機儲存空間、IndexedDB、快取）只能透過「瀏覽資料」→「清除」來清除。",
+    "No sites have cookies in the built-in browser.": "內建瀏覽器尚未儲存任何網站的 Cookie。"
 }

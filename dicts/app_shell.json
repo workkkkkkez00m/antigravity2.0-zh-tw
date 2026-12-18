@@ -534,5 +534,22 @@
     "This undo action will not make any code changes.": "此復原操作不會變更任何程式碼。",
     "Confirming this undo action will make the following changes:": "確認此復原操作後，將套用以下變更：",
     "Only the conversation will be rewound; your files will be left as-is.": "只會將對話回復至先前狀態，您的檔案將保持不變。",
-    "Revert file changes": "還原檔案變更"
+    "Revert file changes": "還原檔案變更",
+    "Refresh plan and quota": "重新整理方案與配額",
+    "Paid plan": "付費方案",
+    "Customize Sidebar": "自訂側邊欄",
+    "Sort By": "排序方式",
+    "Conversations (Archived)": "對話（已封存）",
+    "Filters": "篩選條件",
+    "Subtitle": "副標題",
+    "Decorations": "裝飾標記",
+    "Automatically pin conversations when you send a message. Unpin as needed to keep your Pinned list focused.": "傳送訊息時自動釘選對話。可視需要取消釘選，讓釘選清單只保留重要的對話。",
+    "Last Activity": "上次活動時間",
+    "Show Automations": "顯示自動化",
+    "Show Plugins": "顯示外掛",
+    "Manual Order": "手動排序",
+    "Any time": "不限時間",
+    "7 days": "7 天",
+    "14 days": "14 天",
+    "21 days": "21 天"
 }
